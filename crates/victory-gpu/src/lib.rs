@@ -1,0 +1,170 @@
+//! D3D12.X on host D3D12.
+//!
+//! D3D12.X records commands from code inlined into the title, which writes
+//! packets into the command list while its put pointer is below a limit and
+//! calls the list's method otherwise. Our lists keep the limits at zero, so
+//! every command arrives here as a call, to be run on host D3D12. The
+//! title's GPU addresses are CPU addresses (console memory is unified).
+//!
+//! [`device`] is the device object titles create, [`dxgi`] its adapter side,
+//! [`resource`] heaps and resources, [`fence`] fences, [`queue`] command
+//! queues, [`list`] command allocators and lists, [`descriptor`]
+//! descriptor heaps, [`root`] root signatures, [`query`] query heaps,
+//! [`signature`] command signatures, [`pipeline`] pipeline states,
+//! [`frame`] frame pacing, [`object`] what all console graphics objects
+//! share, [`console`] which console model the title sees. Planned:
+//! `present` (swap chain).
+
+#[cfg(windows)]
+mod ambient;
+#[cfg(windows)]
+mod code_patch;
+#[cfg(windows)]
+mod gi_clamp;
+#[cfg(windows)]
+mod census;
+#[cfg(windows)]
+mod coalesce;
+#[cfg(windows)]
+pub mod engine_census;
+#[cfg(all(windows, feature = "diagnostics"))]
+mod capture;
+pub mod console;
+// LOCAL (port of another project): Series S interface plane laid over the game (VICTORY_COMPOSE=1).
+#[cfg(windows)]
+mod compose;
+#[cfg(all(windows, feature = "diagnostics"))]
+mod copystat;
+/// Release builds with the `mimalloc` feature: the Rust side allocates
+/// through mimalloc (per-thread caches) instead of the process heap, which
+/// it shares with the title and the drivers. Diagnostics builds count every
+/// block through `copystat`'s allocator, which then uses mimalloc too.
+#[cfg(all(feature = "mimalloc", not(all(windows, feature = "diagnostics"))))]
+#[global_allocator]
+static MIMALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
+#[cfg(all(windows, feature = "diagnostics"))]
+mod faultbook;
+#[cfg(windows)]
+pub mod cores;
+pub mod descriptor;
+pub mod device;
+#[cfg(windows)]
+mod draw;
+pub mod dxgi;
+#[cfg(windows)]
+mod external;
+pub mod fence;
+pub mod frame;
+#[cfg(all(windows, feature = "diagnostics"))]
+mod book;
+#[cfg(windows)]
+mod guide;
+#[cfg(windows)]
+mod heap_skip;
+mod host;
+#[cfg(windows)]
+mod indirect;
+#[cfg(windows)]
+mod inplace;
+#[cfg(all(windows, test))]
+mod pagemirror_probe;
+#[cfg(windows)]
+mod port_journal;
+#[cfg(windows)]
+mod land;
+#[cfg(windows)]
+mod livery;
+pub mod list;
+pub mod object;
+pub mod pipeline;
+#[cfg(windows)]
+mod picked;
+#[cfg(windows)]
+mod pool;
+#[cfg(all(windows, feature = "diagnostics"))]
+mod popwatch;
+#[cfg(windows)]
+mod primitive;
+pub mod query;
+pub mod queue;
+#[cfg(all(windows, feature = "diagnostics"))]
+pub mod replay;
+pub mod resource;
+pub mod root;
+#[cfg(windows)]
+mod safecopy;
+#[cfg(windows)]
+mod sampler;
+#[cfg(windows)]
+pub mod shader_cache;
+#[cfg(windows)]
+mod memory;
+#[cfg(windows)]
+mod mark_key;
+#[cfg(windows)]
+mod note_table;
+#[cfg(windows)]
+mod raycounts;
+#[cfg(windows)]
+mod passtime;
+#[cfg(windows)]
+mod range_memo;
+#[cfg(windows)]
+mod reconstruct;
+#[cfg(windows)]
+mod shading;
+#[cfg(windows)]
+mod shadow;
+#[cfg(windows)]
+mod shared_census; // (another project via another project, GPL-3.0) VICTORY_SHARED_CENSUS=1
+#[cfg(windows)]
+mod slot_evict;
+#[cfg(windows)]
+mod store_set;
+#[cfg(windows)]
+mod tiles;
+pub mod signature;
+#[cfg(windows)]
+pub mod streamline;
+mod switch;
+#[cfg(all(windows, feature = "diagnostics"))]
+mod ab;
+#[cfg(windows)]
+mod tdr;
+#[cfg(windows)]
+mod texture;
+pub mod timeline;
+#[cfg(windows)]
+pub mod titlewrite;
+#[cfg(windows)]
+mod upload;
+#[cfg(windows)]
+mod watch;
+#[cfg(windows)]
+mod texback;
+
+#[cfg(windows)]
+pub use host::on_failure;
+
+/// Whether `switch` is on now, if it is one of those `VICTORY_AB` turns on and
+/// off while the title runs (`ab`).
+#[cfg(all(windows, feature = "diagnostics"))]
+pub fn switched(switch: &str) -> Option<bool> {
+    ab::pick(switch)
+}
+
+/// What the frame is at (`copystat::phase`), for the sampling profiler.
+#[cfg(all(windows, feature = "diagnostics"))]
+pub fn frame_phase() -> u32 {
+    copystat::phase()
+}
+#[cfg(windows)]
+pub use census::title_memory_reserved;
+#[cfg(windows)]
+pub use inplace::{title_memory_freeing, title_memory_section, title_memory_section_gone, title_memory_view};
+#[cfg(windows)]
+pub use watch::{
+    KernelWrite, kernel_writing, kernel_writing_view, title_memory_allocated, title_memory_freed, title_memory_reading,
+    title_memory_remapped, title_memory_remapping, title_memory_remapping_in, title_memory_splitting, title_memory_unmapping,
+    title_memory_written, title_page_view_written, writing as kernel_will_write,
+};
